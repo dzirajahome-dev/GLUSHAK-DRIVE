@@ -1323,6 +1323,12 @@ async function handleRequest(request, response) {
 	if (url.pathname === "/api/comments") {
 		if (request.method === "GET") {
 			try {
+				if (supabaseOrdersEnabled) {
+					const rows = await supabaseRequest("site_comments?select=id,name,message,created_at&order=created_at.desc&limit=100");
+					const comments = rows.map((row) => ({ id: row.id, name: row.name, message: row.message, createdAt: row.created_at }));
+					sendJson(response, 200, { comments });
+					return;
+				}
 				const user = getCurrentUser(request);
 				const adminEmails = user?.role === "admin"
 					? new Map(readAccounts().users.map((account) => [account.id, account.email]))
@@ -1369,13 +1375,27 @@ async function handleRequest(request, response) {
 			createdAt: new Date().toISOString(),
 		};
 		try {
-			const comments = readCleanComments();
 			if (isInappropriateComment(message)) {
 				sendJson(response, 400, { error: "Komentarz zawiera niedozwolone wulgaryzmy.", code: "inappropriate_content" });
 				return;
 			}
-			comments.push(comment);
-			writeRows(commentsPath, "comments", comments.slice(-5000));
+			if (supabaseOrdersEnabled) {
+				await supabaseRequest("site_comments", {
+					method: "POST",
+					headers: { Prefer: "return=representation" },
+					body: JSON.stringify({
+						id: comment.id,
+						user_id: comment.userId,
+						name: comment.name,
+						message: comment.message,
+						created_at: comment.createdAt,
+					}),
+				});
+			} else {
+				const comments = readCleanComments();
+				comments.push(comment);
+				writeRows(commentsPath, "comments", comments.slice(-5000));
+			}
 		} catch {
 			sendJson(response, 500, { error: "Nie udało się zapisać komentarza." });
 			return;

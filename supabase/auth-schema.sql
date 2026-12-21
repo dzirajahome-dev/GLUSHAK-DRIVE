@@ -36,13 +36,24 @@ create table if not exists public.site_auth_rate_limits (
 
 create index if not exists site_auth_rate_limits_window_idx on public.site_auth_rate_limits(window_started_at);
 
+create table if not exists public.site_comments (
+	id uuid primary key,
+	user_id uuid references public.site_users(id) on delete set null,
+	name text not null check (char_length(btrim(name)) between 1 and 50),
+	message text not null check (char_length(btrim(message)) between 2 and 1000),
+	created_at timestamptz not null default now()
+);
+
+create index if not exists site_comments_created_idx on public.site_comments(created_at desc);
+
 alter table public.site_users enable row level security;
 alter table public.site_sessions enable row level security;
 alter table public.site_password_reset_codes enable row level security;
 alter table public.site_auth_rate_limits enable row level security;
+alter table public.site_comments enable row level security;
 
-revoke all on table public.site_users, public.site_sessions, public.site_password_reset_codes, public.site_auth_rate_limits from public, anon, authenticated;
-grant all on table public.site_users, public.site_sessions, public.site_password_reset_codes, public.site_auth_rate_limits to service_role;
+revoke all on table public.site_users, public.site_sessions, public.site_password_reset_codes, public.site_auth_rate_limits, public.site_comments from public, anon, authenticated;
+grant all on table public.site_users, public.site_sessions, public.site_password_reset_codes, public.site_auth_rate_limits, public.site_comments to service_role;
 
 create or replace function public.consume_site_auth_rate_limit(
 	p_key text,
