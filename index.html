@@ -168,7 +168,10 @@
 			.comment-status[role="alert"] { color: #ff9aaa; }
 			.comment-login-prompt { margin: 0 0 18px; padding: 14px; border: 1px solid #ffffff20; border-radius: 6px; background: #0d0e12; }
 			.comment-list { display: grid; gap: 10px; margin-top: 18px; }
-			.comment-item { padding: 14px; border: 1px solid #ffffff18; border-radius: 6px; background: #101115; }
+			.comment-item { position: relative; padding: 14px; border: 1px solid #ffffff18; border-left: 3px solid #e5233e; border-radius: 6px; background: #101115; }
+			.comment-item.is-new { animation: comment-added 1.8s ease-out; }
+			.comment-label { display: inline-block; margin-bottom: 7px; color: #ff9aaa; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+			@keyframes comment-added { 0%, 35% { border-color: #ff6b82; background: #241218; } 100% { border-color: #ffffff18; border-left-color: #e5233e; background: #101115; } }
 			.comment-meta { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
 			.comment-meta time { color: #93959e; }
 			.comment-message { margin: 8px 0 0; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -182,6 +185,7 @@
 				.social-link { min-height: 54px; }
 			}
 			@media (prefers-reduced-motion: reduce) {
+				.comment-item.is-new { animation: none; }
 				.social-link { transition: none; }
 			}
 		</style>

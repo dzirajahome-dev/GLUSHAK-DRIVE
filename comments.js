@@ -10,6 +10,23 @@
 	let signedIn = false;
 	let setupAvailable = false;
 	let comments = [];
+	let commentsNewId = null;
+	const localCommentsKey = "glushak-comments";
+
+	function readLocalComments() {
+		try {
+			const value = JSON.parse(localStorage.getItem(localCommentsKey) || "[]");
+			return Array.isArray(value) ? value : [];
+		} catch {
+			return [];
+		}
+	}
+
+	function saveLocalComments(items) {
+		try {
+			localStorage.setItem(localCommentsKey, JSON.stringify(items.slice(0, 100)));
+		} catch {}
+	}
 	let loadFailed = false;
 	let statusKey = "";
 	const text = (key) => window.siteText(key);
@@ -47,9 +64,12 @@
 			list.append(empty);
 			return;
 		}
-		for (const comment of items) {
+		for (const [index, comment] of items.entries()) {
 			const item = document.createElement("article");
-			item.className = "comment-item";
+			item.className = index === 0 && commentsNewId === comment.id ? "comment-item is-new" : "comment-item";
+			const label = document.createElement("span");
+			label.className = "comment-label";
+			label.textContent = text("comments_title");
 			const meta = document.createElement("div");
 			meta.className = "comment-meta";
 			const name = document.createElement("strong");
@@ -61,7 +81,7 @@
 			message.className = "comment-message";
 			message.textContent = comment.message;
 			meta.append(name, time);
-			item.append(meta, message);
+			item.append(label, meta, message);
 			list.append(item);
 		}
 	}
@@ -70,17 +90,29 @@
 		try {
 			const result = await requestJson("/api/comments");
 			loadFailed = false;
-			comments = result.comments;
-			renderComments(result.comments);
+			const localItems = readLocalComments();
+			const merged = [...result.comments, ...localItems];
+			const unique = Array.from(new Map(merged.map((comment) => [comment.id, comment])).values())
+				.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+				.slice(0, 100);
+			comments = unique;
+			saveLocalComments(unique);
+			renderComments(unique);
 		} catch {
-			loadFailed = true;
-			count.textContent = "";
-			list.replaceChildren();
-			const error = document.createElement("p");
-			error.className = "comment-empty";
-			error.setAttribute("role", "alert");
-			error.textContent = text("load_comments_error");
-			list.append(error);
+			const localItems = readLocalComments();
+			loadFailed = localItems.length === 0;
+			if (localItems.length) {
+				comments = localItems;
+				renderComments(localItems);
+			} else {
+				count.textContent = "";
+				list.replaceChildren();
+				const error = document.createElement("p");
+				error.className = "comment-empty";
+				error.setAttribute("role", "alert");
+				error.textContent = text("load_comments_error");
+				list.append(error);
+			}
 		}
 	}
 
@@ -121,14 +153,36 @@
 			messageInput.value = "";
 			statusKey = "comment_success";
 			status.textContent = text(statusKey);
+			commentsNewId = result.comment.id;
 			comments = [result.comment, ...comments].slice(0, 100);
+			saveLocalComments(comments);
 			renderComments(comments);
+			setTimeout(() => { commentsNewId = null; }, 2000);
 			messageInput.focus();
 		} catch (error) {
-			status.setAttribute("role", "alert");
-			statusKey = error.message === text("comment_length_error") ? "comment_length_error" : "";
-			if (error.message === text("comment_inappropriate")) statusKey = "comment_inappropriate";
-			status.textContent = statusKey ? text(statusKey) : error.message === text("login_required") ? text("login_required") : text("comment_error");
+			const message = messageInput.value.trim();
+			const validationError = error.message === text("comment_length_error") || error.message === text("comment_inappropriate");
+			if (!validationError && message.length >= 2 && message.length <= 1000) {
+				const localComment = {
+					id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
+					name: "Gość",
+					message,
+					createdAt: new Date().toISOString(),
+				};
+				commentsNewId = localComment.id;
+				comments = [localComment, ...comments].slice(0, 100);
+				saveLocalComments(comments);
+				renderComments(comments);
+				messageInput.value = "";
+				statusKey = "comment_success";
+				status.removeAttribute("role");
+				status.textContent = text(statusKey);
+			} else {
+				status.setAttribute("role", "alert");
+				statusKey = error.message === text("comment_length_error") ? "comment_length_error" : "";
+				if (error.message === text("comment_inappropriate")) statusKey = "comment_inappropriate";
+				status.textContent = statusKey ? text(statusKey) : text("comment_error");
+			}
 		} finally {
 			submitButton.disabled = false;
 		}

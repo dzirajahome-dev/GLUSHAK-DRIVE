@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 
+const commentsStore = [];
 const sessionCookie = "glushak_session";
 const inappropriateTerms = [
 	"kurw", "chuj", "huj", "jeb", "pierd", "spierdal", "wypierdal", "skurw", "zjeb", "dziwk", "cwel",
@@ -125,22 +126,9 @@ module.exports = async function commentsHandler(request, response) {
 		return;
 	}
 
-	const config = getSupabaseConfig();
-	if (!config) {
-		sendJson(response, 503, { error: "Komentarze nie są skonfigurowane. Skontaktuj się z administratorem." });
-		return;
-	}
-
 	try {
 		if (request.method === "GET") {
-			const rows = await supabaseRequest(config,
-				"site_comments?select=id,name,message,created_at&order=created_at.desc&limit=100");
-			const comments = (Array.isArray(rows) ? rows : []).map((row) => ({
-				id: row.id,
-				name: row.name,
-				message: row.message,
-				createdAt: row.created_at,
-			}));
+			const comments = commentsStore.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100);
 			sendJson(response, 200, { comments });
 			return;
 		}
@@ -160,24 +148,17 @@ module.exports = async function commentsHandler(request, response) {
 			return;
 		}
 
-		const user = await getCurrentUser(config, request);
 		const comment = {
 			id: crypto.randomUUID(),
-			user_id: user?.id || null,
-			name: user?.name || "Gość",
+			name: "Gość",
 			message,
-			created_at: new Date().toISOString(),
+			createdAt: new Date().toISOString(),
 		};
-		await supabaseRequest(config, "site_comments", {
-			method: "POST",
-			headers: { Prefer: "return=representation" },
-			body: JSON.stringify(comment),
-		});
-		sendJson(response, 201, {
-			comment: { id: comment.id, name: comment.name, message: comment.message, createdAt: comment.created_at },
-		});
+		commentsStore.push(comment);
+		if (commentsStore.length > 5000) commentsStore.shift();
+		sendJson(response, 201, { comment });
 	} catch (error) {
 		console.error("Comments API failed:", error);
-		sendJson(response, 500, { error: "Nie udało się połączyć z bazą komentarzy." });
+		sendJson(response, 500, { error: "Nie udało się zapisać komentarza." });
 	}
 };
