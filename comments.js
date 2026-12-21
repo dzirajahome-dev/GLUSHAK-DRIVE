@@ -86,8 +86,8 @@
 
 	function setUser(user, availableSetup = false) {
 		signedIn = Boolean(user);
-		form.hidden = !signedIn;
-		loginPrompt.hidden = signedIn;
+		form.hidden = false;
+		loginPrompt.hidden = true;
 		setupAvailable = availableSetup;
 	}
 
@@ -95,7 +95,8 @@
 		setUser(event.detail.user, event.detail.setupAvailable);
 	});
 	loginButton.addEventListener("click", () => {
-		document.querySelector(setupAvailable ? "#register-action" : "#login-action").click();
+		const url = setupAvailable ? "/account.html?auth=admin" : "/account.html?auth=login";
+		window.location.href = url;
 	});
 	document.addEventListener("languagechange", () => {
 		if (loadFailed) {

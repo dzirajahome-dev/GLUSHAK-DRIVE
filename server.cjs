@@ -1349,10 +1349,6 @@ async function handleRequest(request, response) {
 			return;
 		}
 		const user = getCurrentUser(request);
-		if (!user) {
-			sendJson(response, 401, { error: "Zaloguj się, aby dodać komentarz." });
-			return;
-		}
 		let body;
 		try {
 			body = await readJsonBody(request);
@@ -1367,8 +1363,8 @@ async function handleRequest(request, response) {
 		}
 		const comment = {
 			id: crypto.randomUUID(),
-			userId: user.id,
-			name: user.name,
+			userId: user?.id || null,
+			name: user?.name || "Gość",
 			message,
 			createdAt: new Date().toISOString(),
 		};
