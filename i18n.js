@@ -990,7 +990,7 @@
 
 	function applyLanguage() {
 		document.documentElement.lang = language === "zh" ? "zh-CN" : language;
-		selector.value = language;
+		if (selector) selector.value = language;
 		for (const element of document.querySelectorAll("[data-i18n]")) {
 			element.textContent = window.siteText(element.dataset.i18n);
 		}
@@ -1018,15 +1018,17 @@
 		document.dispatchEvent(new CustomEvent("languagechange", { detail: { language } }));
 	}
 
-	selector.addEventListener("change", () => {
-		language = selector.value;
-		applyLanguage();
-		try {
-			localStorage.setItem("glushak-language", language);
-		} catch (error) {
-			console.error("Could not save the language preference.", error);
-		}
-	});
+	if (selector) {
+		selector.addEventListener("change", () => {
+			language = selector.value;
+			applyLanguage();
+			try {
+				localStorage.setItem("glushak-language", language);
+			} catch (error) {
+				console.error("Could not save the language preference.", error);
+			}
+		});
+	}
 
 	applyLanguage();
 })();
